@@ -12,7 +12,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -80,3 +80,14 @@ jobs:
         with:
           name: chunqiu-rkp-hook-unsigned
           path: dist/chunqiu-rkp-hook-unsigned.zip
+
+      - name: Publish unsigned zip on GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="unsigned-${GITHUB_SHA::12}"
+          gh release create "$tag" dist/chunqiu-rkp-hook-unsigned.zip \
+            --title "Unsigned module ${GITHUB_SHA::12}" \
+            --notes "GitHub Actions build ${GITHUB_RUN_ID} (${GITHUB_SHA})" --prerelease
