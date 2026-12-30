@@ -143,8 +143,8 @@ inline int Api::getModuleDir() {
     return tbl->getModuleDir ? tbl->getModuleDir(tbl->impl) : -1;
 }
 
-inline void Api::setOption(Option opt) {
-    if (tbl->setOption) tbl->setOption(tbl->impl, opt);
+inline void Api::setOption(Option option) {
+    if (tbl->setOption) tbl->setOption(tbl->impl, option);
 }
 
 inline uint32_t Api::getFlags() {
@@ -152,21 +152,29 @@ inline uint32_t Api::getFlags() {
 }
 
 inline bool Api::exemptFd(int fd) {
-    return tbl->exemptFd ? tbl->exemptFd(fd) : false;
+    return tbl->exemptFd != nullptr && tbl->exemptFd(fd);
 }
 
-inline void Api::hookJniNativeMethods(JNIEnv *env, const char *class_name, JNINativeMethod *methods, int num_methods) {
-    tbl->hookJniNativeMethods(env, class_name, methods, num_methods);
+inline void Api::hookJniNativeMethods(JNIEnv *env, const char *class_name,
+                                      JNINativeMethod *methods, int count) {
+    if (tbl->hookJniNativeMethods) tbl->hookJniNativeMethods(env, class_name, methods, count);
 }
 
-inline void Api::pltHookRegister(dev_t dev, ino_t ino, const char *symbol, void *replace, void **fallback) {
-    tbl->pltHookRegister(dev, ino, symbol, replace, fallback);
+inline void Api::pltHookRegister(dev_t dev, ino_t inode, const char *symbol,
+                                 void *new_function, void **old_function) {
+    if (tbl->pltHookRegister) {
+        tbl->pltHookRegister(dev, inode, symbol, new_function, old_function);
+    }
 }
 
 inline bool Api::pltHookCommit() {
-    return tbl->pltHookCommit();
+    return tbl->pltHookCommit != nullptr && tbl->pltHookCommit();
 }
 
 }
 
-#define ZYGISK_CONFIG "zygisk"
+#define REGISTER_ZYGISK_MODULE(clazz) \
+    extern "C" __attribute__((visibility("default"), used)) \
+    void zygisk_module_entry(zygisk::internal::api_table *table, JNIEnv *env) { \
+        zygisk::internal::entry_impl<clazz>(table, env); \
+    }
