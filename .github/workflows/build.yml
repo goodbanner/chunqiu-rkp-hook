@@ -42,20 +42,19 @@ jobs:
           NDK_PROJECT_PATH=. \
           APP_BUILD_SCRIPT=jni/Android.mk \
           NDK_APPLICATION_MK=jni/Application.mk \
-          V=1 2>&1 | tee "$RUNNER_TEMP/ndk-build.log"
+          V=1 2>&1 | tee ndk-build.log
           rc=${PIPESTATUS[0]}
-          echo "ndk-build exit code: $rc"
           if [ "$rc" -ne 0 ]; then
-            grep -E "error:|undefined reference|ld:|No such file|FAILED" "$RUNNER_TEMP/ndk-build.log" | head -40 || true
+            grep -E "error:|undefined reference|ld:|No such file|FAILED" ndk-build.log | head -20 || true
           fi
           exit "$rc"
 
-      - name: Upload build log always
+      - name: Upload build log for inspection
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ndk-build-log
-          path: ${{ runner.temp }}/ndk-build.log
+          name: ndk-build-log-txt
+          path: module/ndk-build.log
           if-no-files-found: ignore
 
       - name: Assemble unsigned KernelSU/Magisk module zip
