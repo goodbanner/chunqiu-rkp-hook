@@ -1,6 +1,8 @@
 name: build-unsigned-module
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       ndk_version:
