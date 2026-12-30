@@ -1,0 +1,6 @@
+id=chunqiu_rkp_hook
+name=Chunqiu RKP read-boundary hook
+version=0.1.0
+versionCode=1
+author=local
+description=Target-only Zygisk hook for Chunqiu Native Check RKP provisioning extension reads
