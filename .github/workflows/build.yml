@@ -37,6 +37,7 @@ jobs:
         working-directory: module
         shell: bash
         run: |
+          set -euo pipefail
           export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           "$ANDROID_HOME/ndk/${{ inputs.ndk_version || '27.2.12479018' }}/ndk-build" \
           NDK_PROJECT_PATH=. \
@@ -49,13 +50,16 @@ jobs:
           fi
           exit "$rc"
 
-      - name: Upload build log for inspection
+      - name: Dump build log to step summary
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ndk-build-log-txt
-          path: module/ndk-build.log
-          if-no-files-found: ignore
+        shell: bash
+        run: |
+          {
+            echo '## ndk-build.log'
+            echo '```text'
+            cat module/ndk-build.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Assemble unsigned KernelSU/Magisk module zip
         shell: bash
