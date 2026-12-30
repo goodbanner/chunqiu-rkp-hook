@@ -35,30 +35,28 @@ jobs:
 
       - name: Build arm64 and arm32 libraries
         working-directory: module
+        shell: bash
         run: |
-          set -euo pipefail
           export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           "$ANDROID_HOME/ndk/${{ inputs.ndk_version || '27.2.12479018' }}/ndk-build" \
           NDK_PROJECT_PATH=. \
           APP_BUILD_SCRIPT=jni/Android.mk \
           NDK_APPLICATION_MK=jni/Application.mk \
-          V=1
+          V=1 2>&1 | tee "$RUNNER_TEMP/ndk-build.log"
+          rc=${PIPESTATUS[0]}
+          echo "ndk-build exit code: $rc"
+          if [ "$rc" -ne 0 ]; then
+            grep -E "error:|undefined reference|ld:|No such file|FAILED" "$RUNNER_TEMP/ndk-build.log" | head -40 || true
+          fi
+          exit "$rc"
 
-      - name: Report build diagnostics on failure
-        if: failure()
-        shell: bash
-        run: |
-          echo "::group::module tree"
-          find module -maxdepth 3 -type f | sort
-          echo "::endgroup::"
-          echo "::group::ndk-build output"
-          "$ANDROID_HOME/ndk/${{ inputs.ndk_version || '27.2.12479018' }}/ndk-build" \
-          -C module \
-          NDK_PROJECT_PATH=. \
-          APP_BUILD_SCRIPT=jni/Android.mk \
-          NDK_APPLICATION_MK=jni/Application.mk \
-          V=1 2>&1 || true
-          echo "::endgroup::"
+      - name: Upload build log always
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ndk-build-log
+          path: ${{ runner.temp }}/ndk-build.log
+          if-no-files-found: ignore
 
       - name: Assemble unsigned KernelSU/Magisk module zip
         shell: bash
