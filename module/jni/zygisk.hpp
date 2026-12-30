@@ -122,14 +122,15 @@ struct api_table {
     uint32_t (*getFlags)(void *);
 };
 
+template <class T> Api entry_api;
+template <class T> T entry_module;
+template <class T> module_abi entry_abi(&entry_module<T>);
+
 template <class T>
 void entry_impl(api_table *table, JNIEnv *env) {
-    static Api api;
-    api.tbl = table;
-    static T module;
-    static module_abi abi(&module);
-    if (!table->registerModule(table, &abi)) return;
-    module.onLoad(&api, env);
+    entry_api<T>.tbl = table;
+    if (!table->registerModule(table, &entry_abi<T>)) return;
+    entry_module<T>.onLoad(&entry_api<T>, env);
 }
 
 }
@@ -142,8 +143,8 @@ inline int Api::getModuleDir() {
     return tbl->getModuleDir ? tbl->getModuleDir(tbl->impl) : -1;
 }
 
-inline void Api::setOption(Option option) {
-    if (tbl->setOption) tbl->setOption(tbl->impl, option);
+inline void Api::setOption(Option opt) {
+    if (tbl->setOption) tbl->setOption(tbl->impl, opt);
 }
 
 inline uint32_t Api::getFlags() {
@@ -151,29 +152,21 @@ inline uint32_t Api::getFlags() {
 }
 
 inline bool Api::exemptFd(int fd) {
-    return tbl->exemptFd != nullptr && tbl->exemptFd(fd);
+    return tbl->exemptFd ? tbl->exemptFd(fd) : false;
 }
 
-inline void Api::hookJniNativeMethods(JNIEnv *env, const char *class_name,
-                                      JNINativeMethod *methods, int count) {
-    if (tbl->hookJniNativeMethods) tbl->hookJniNativeMethods(env, class_name, methods, count);
+inline void Api::hookJniNativeMethods(JNIEnv *env, const char *class_name, JNINativeMethod *methods, int num_methods) {
+    tbl->hookJniNativeMethods(env, class_name, methods, num_methods);
 }
 
-inline void Api::pltHookRegister(dev_t dev, ino_t inode, const char *symbol,
-                                 void *new_function, void **old_function) {
-    if (tbl->pltHookRegister) {
-        tbl->pltHookRegister(dev, inode, symbol, new_function, old_function);
-    }
+inline void Api::pltHookRegister(dev_t dev, ino_t ino, const char *symbol, void *replace, void **fallback) {
+    tbl->pltHookRegister(dev, ino, symbol, replace, fallback);
 }
 
 inline bool Api::pltHookCommit() {
-    return tbl->pltHookCommit != nullptr && tbl->pltHookCommit();
+    return tbl->pltHookCommit();
 }
 
 }
 
-#define REGISTER_ZYGISK_MODULE(clazz) \
-    extern "C" __attribute__((visibility("default"), used)) \
-    void zygisk_module_entry(zygisk::internal::api_table *table, JNIEnv *env) { \
-        zygisk::internal::entry_impl<clazz>(table, env); \
-    }
+#define ZYGISK_CONFIG "zygisk"
