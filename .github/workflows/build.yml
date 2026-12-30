@@ -26,7 +26,7 @@ jobs:
         run: sdkmanager "ndk;${{ inputs.ndk_version }}"
 
       - name: Build arm64 and arm32 libraries
-        working-directory: chunqiu-rkp-hook/module
+        working-directory: module
         run: >-
           "$ANDROID_HOME/ndk/${{ inputs.ndk_version }}/ndk-build"
           NDK_PROJECT_PATH=.
@@ -40,10 +40,10 @@ jobs:
           set -euo pipefail
           stage="$RUNNER_TEMP/chunqiu-rkp-hook"
           mkdir -p "$stage/zygisk"
-          cp chunqiu-rkp-hook/module/module.prop "$stage/module.prop"
-          cp chunqiu-rkp-hook/module/libs/arm64-v8a/libchunqiu_rkp_hook.so \
+          cp module/module.prop "$stage/module.prop"
+          cp module/libs/arm64-v8a/libchunqiu_rkp_hook.so \
             "$stage/zygisk/arm64-v8a.so"
-          cp chunqiu-rkp-hook/module/libs/armeabi-v7a/libchunqiu_rkp_hook.so \
+          cp module/libs/armeabi-v7a/libchunqiu_rkp_hook.so \
             "$stage/zygisk/armeabi-v7a.so"
           mkdir -p dist
           (cd "$stage" && zip -9 -r "$GITHUB_WORKSPACE/dist/chunqiu-rkp-hook-unsigned.zip" .)
