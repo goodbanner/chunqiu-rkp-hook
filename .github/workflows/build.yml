@@ -1,0 +1,55 @@
+name: build-unsigned-module
+
+on:
+  workflow_dispatch:
+    inputs:
+      ndk_version:
+        description: Android NDK version used only on the GitHub runner
+        required: true
+        default: 27.2.12479018
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install requested NDK on runner
+        run: sdkmanager "ndk;${{ inputs.ndk_version }}"
+
+      - name: Build arm64 and arm32 libraries
+        working-directory: chunqiu-rkp-hook/module
+        run: >-
+          "$ANDROID_HOME/ndk/${{ inputs.ndk_version }}/ndk-build"
+          NDK_PROJECT_PATH=.
+          APP_BUILD_SCRIPT=jni/Android.mk
+          NDK_APPLICATION_MK=jni/Application.mk
+          V=1
+
+      - name: Assemble unsigned KernelSU/Magisk module zip
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/chunqiu-rkp-hook"
+          mkdir -p "$stage/zygisk"
+          cp chunqiu-rkp-hook/module/module.prop "$stage/module.prop"
+          cp chunqiu-rkp-hook/module/libs/arm64-v8a/libchunqiu_rkp_hook.so \
+            "$stage/zygisk/arm64-v8a.so"
+          cp chunqiu-rkp-hook/module/libs/armeabi-v7a/libchunqiu_rkp_hook.so \
+            "$stage/zygisk/armeabi-v7a.so"
+          mkdir -p dist
+          (cd "$stage" && zip -9 -r "$GITHUB_WORKSPACE/dist/chunqiu-rkp-hook-unsigned.zip" .)
+
+      - name: Upload unsigned artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chunqiu-rkp-hook-unsigned
+          path: dist/chunqiu-rkp-hook-unsigned.zip
